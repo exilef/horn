@@ -29,6 +29,9 @@ print(args)
 # fix seed
 torch.manual_seed(args.seed)
 
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print(f"Using device: {device}")
+
 # sMNIST as 1-dim time series
 dim_input = 1
 
@@ -42,6 +45,7 @@ batch_size_test = 1000
 # to shuffle mnist digits
 if args.shuffle:
     perm = torch.randperm(784)
+    perm = perm.to(device)
 
 # load dataset
 size_validation = 1000 # size of validation dataset
@@ -56,7 +60,7 @@ test_loader = torch.utils.data.DataLoader(dataset=test_set, batch_size=batch_siz
 
 # instantiate homogeneous HORN model
 # see dynamics.py for an example of a heterogeneous HORN
-model = HORN(dim_input, args.num_hidden, dim_output, args.h, args.alpha, args.omega, args.gamma)
+model = HORN(dim_input, args.num_hidden, dim_output, args.h, args.alpha, args.omega, args.gamma, device).to(device)
 
 # can set input and recurrent weights
 # model.i2h.weight = ... # n vector
@@ -83,6 +87,10 @@ def evaluate_model(data_loader, epoch = None, batch = None):
     with torch.no_grad():
         # loop over batches in data loader
         for i, (images, labels) in enumerate(data_loader):
+
+            images = images.to(device)
+            labels = labels.to(device)
+
             # reshape batch
             images = images.reshape(batch_size_test, 1, 784)
             images = images.permute(2, 0, 1)
@@ -126,6 +134,9 @@ for epoch in tqdm(range(args.epochs), total = args.epochs):
 
     # loop over batches for one epoch
     for batch, (images, labels) in tqdm(enumerate(train_loader), total = len(train_loader)):
+        images = images.to(device)
+        labels = labels.to(device)
+
         # set model into train mode
         model.train()
 
