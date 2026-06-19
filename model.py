@@ -7,7 +7,7 @@ import torch
 # HORN model
 class HORN(torch.nn.Module):
 
-    def __init__(self, num_input, num_nodes, num_output, h, alpha, omega, gamma):
+    def __init__(self, num_input, num_nodes, num_output, h, alpha, omega, gamma, device):
         super().__init__()
 
         self.num_input = num_input
@@ -19,6 +19,7 @@ class HORN(torch.nn.Module):
         self.alpha = alpha
         self.omega = omega
         self.gamma = gamma
+        self.device = device
 
         # precompute omega^2 for DHO equation
         self.omega_factor = self.omega * self.omega
@@ -30,9 +31,9 @@ class HORN(torch.nn.Module):
         self.gain_rec = 1. / math.sqrt(self.num_nodes)
 
         # input, recurrent and output layers
-        self.i2h = torch.nn.Linear(num_input, num_nodes)
-        self.h2h = torch.nn.Linear(num_nodes, num_nodes)
-        self.h2o = torch.nn.Linear(num_nodes, num_output)
+        self.i2h = torch.nn.Linear(num_input, num_nodes).to(self.device)
+        self.h2h = torch.nn.Linear(num_nodes, num_nodes).to(self.device)
+        self.h2o = torch.nn.Linear(num_nodes, num_output).to(self.device)
 
     def dynamics_step(self, x_t, y_t, input_t):
         # one discrete dynamics step based on sympletic Euler integration
@@ -63,24 +64,24 @@ class HORN(torch.nn.Module):
 
         if record:
             # record dynamics of x_t, y_t
-            rec_x_t = torch.zeros(batch_size, num_timesteps, self.num_nodes)
-            rec_y_t = torch.zeros(batch_size, num_timesteps, self.num_nodes)
+            rec_x_t = torch.zeros(batch_size, num_timesteps, self.num_nodes).to(self.device)
+            rec_y_t = torch.zeros(batch_size, num_timesteps, self.num_nodes).to(self.device)
             ret['rec_x_t'] = rec_x_t
             ret['rec_y_t'] = rec_y_t
 
         # initial conditions for variables x, y for each DHO node
         if not random_init is None:
             # Gauss random initial condition
-            x_0 = torch.randn(batch_size, self.num_nodes) * random_init
-            y_0 = torch.randn(batch_size, self.num_nodes) * random_init
+            x_0 = torch.randn(batch_size, self.num_nodes).to(self.device) * random_init
+            y_0 = torch.randn(batch_size, self.num_nodes).to(self.device) * random_init
         else:
             # initial condition x=y=0
-            x_0 = torch.zeros(batch_size, self.num_nodes)
-            y_0 = torch.zeros(batch_size, self.num_nodes)
+            x_0 = torch.zeros(batch_size, self.num_nodes).to(self.device)
+            y_0 = torch.zeros(batch_size, self.num_nodes).to(self.device)
 
         # make x_t, y_t autograd variables for automatic differentiation
-        x_t = torch.autograd.Variable(x_0)
-        y_t = torch.autograd.Variable(y_0)
+        x_t = torch.autograd.Variable(x_0).to(self.device)
+        y_t = torch.autograd.Variable(y_0).to(self.device)
 
         # loop over all time steps, feeding one pixel per time step
         for t in range(num_timesteps):
@@ -88,8 +89,8 @@ class HORN(torch.nn.Module):
             x_t, y_t = self.dynamics_step(x_t, y_t, batch[t])
 
             if record:
-                rec_x_t[:, t, :] = x_t
-                rec_y_t[:, t, :] = y_t
+                rec_x_t[:, t, :] = x_t.to(self.device)
+                rec_y_t[:, t, :] = y_t.to(self.device)
 
         # linear readout at last time step
         output = self.h2o(x_t)
