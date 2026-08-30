@@ -41,7 +41,10 @@ model.i2h.bias[:] = 0
 model.h2h.weight[:, :] = torch.randn(num_hidden, num_hidden) * 0.1
 model.i2h.bias[:] = 0
 
-# show weight matrix - diagonal terms are feedback connections
+# set amplitude feedback weights (self-connections onto x)
+model.v[:] = 0
+
+# show weight matrix - diagonal terms are velocity feedback connections
 plt.matshow(model.h2h.weight)
 plt.colorbar()
 plt.title('W_hh')

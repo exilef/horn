@@ -67,6 +67,7 @@ model = HORN(dim_input, args.num_hidden, dim_output, args.h, args.alpha, args.om
 # model.i2h.bias = ... # n vector
 # model.h2h.weight = ... # n x n matrix
 # model.h2h.bias = ... # n vector
+# model.v = ... # n vector (amplitude feedback weights)
 
 # bce loss and optimizer for training
 loss = torch.nn.CrossEntropyLoss()
