@@ -35,6 +35,14 @@ class HORN(torch.nn.Module):
         self.h2h = torch.nn.Linear(num_nodes, num_nodes).to(self.device)
         self.h2o = torch.nn.Linear(num_nodes, num_output).to(self.device)
 
+        # amplitude feedback weights v (self-connection of each node onto its own
+        # amplitude x_t), trained jointly with the affine layers
+        # note: the velocity feedback weights w are the diagonal of h2h
+        bound = 1. / math.sqrt(self.num_nodes)
+        self.v = torch.nn.Parameter(
+            torch.empty(num_nodes, device = self.device).uniform_(-bound, bound)
+        )
+
     def dynamics_step(self, x_t, y_t, input_t):
         # one discrete dynamics step based on sympletic Euler integration
 
@@ -43,7 +51,10 @@ class HORN(torch.nn.Module):
             # input (forcing) on y_t
             self.alpha * torch.tanh(
                 self.i2h(input_t) # external input
-                + self.gain_rec * self.h2h(y_t) # recurrent input from network
+                + self.gain_rec * (
+                    self.h2h(y_t) # recurrent input from network
+                    + self.v * x_t # amplitude feedback of each node onto itself
+                )
             )
             - self.omega_factor * x_t # natural frequency term
             - self.gamma_factor * y_t # damping term
